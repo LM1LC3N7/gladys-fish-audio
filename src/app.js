@@ -42,6 +42,7 @@ import {
   PAUSE_MIN_MS,
   RETRY_AFTER_MAX_MS,
   SAVE_BUDGET_MS,
+  FALLBACK_DAILY_BYTES,
   STORE_LOAD_BUDGET_MS,
   STORE_RETRY_MS,
 } from './constants.js';
@@ -110,7 +111,8 @@ export function cleanText(raw, maxBytes) {
   return { text: kept.trim(), cut: true };
 }
 
-const cacheKey = (model, voice, speed, text) => sha256(JSON.stringify([model, voice, speed, text]));
+const cacheKey = (model, voice, speed, language, text) =>
+  sha256(JSON.stringify([model, voice, speed, language, text]));
 
 export class FishAudioApp {
   constructor({
@@ -407,9 +409,31 @@ export class FishAudioApp {
       );
     }
     this.rollDay();
-    if (this.usage.used + bytes > cfg.dailyLimit) {
+    const limit = this.limitFor(cfg);
+    if (this.usage.used + bytes > limit) {
+      if (limit < cfg.dailyLimit) {
+        // The reserve budget only: try to write again (a volume that came
+        // back lifts it), then say so.
+        this.save();
+        throw new Error(t('limit_fallback', lang, { limit, used: this.usage.used }));
+      }
       throw new Error(t('limit_reached', lang, { limit: cfg.dailyLimit, used: this.usage.used }));
     }
+  }
+
+  /** /data never read, or its last write failed: the count may not survive a restart. */
+  degraded() {
+    return !this.storeReady || this.persisted === false;
+  }
+
+  /** The bytes allowed today: the daily limit, or only the reserve budget while degraded. */
+  limitFor(cfg) {
+    return this.degraded() ? Math.min(cfg.dailyLimit, FALLBACK_DAILY_BYTES) : cfg.dailyLimit;
+  }
+
+  /** Gives bytes back, but only to the day they were counted on. */
+  refund(bytes, day) {
+    if (day === this.usage.day) this.usage.used = Math.max(0, this.usage.used - bytes);
   }
 
   pauseEnd(left) {
@@ -494,7 +518,8 @@ export class FishAudioApp {
       this.logger.info(`text cut to ${billableBytes(text)} bytes (limit ${cfg.maxTextBytes})`);
     const spoken = languageOf(cfg, language);
     const pick = (c) => ({ voice: voiceOf(c, spoken), language: spoken });
-    const key = cacheKey(cfg.model, pick(cfg).voice, cfg.speed, text);
+    const picked = pick(cfg);
+    const key = cacheKey(cfg.model, picked.voice, cfg.speed, picked.language, text);
     const cached = this.cacheGet(key);
     if (cached) return cached;
     // The same text in the same voice already asked (a scene announcing on
@@ -504,7 +529,7 @@ export class FishAudioApp {
     const job = this.run({ text, pick, lang, deadline }).then((done) => {
       // Kept under the settings really used (they may have changed while it
       // waited in the queue).
-      this.cachePut(cacheKey(done.model, done.voice, done.speed, text), done.audio);
+      this.cachePut(cacheKey(done.model, done.voice, done.speed, done.language, text), done.audio);
       return done.audio;
     });
     this.shared.set(key, job);
@@ -567,10 +592,11 @@ export class FishAudioApp {
       // matters more than a fraction of a cent). The status then says the
       // count is not saved; a crash at that moment may lose this request.
       this.usage.used += bytes;
+      const day = this.usage.day;
       const saved = await within(this.save(), SAVE_BUDGET_MS, this.timers, false);
       if (!saved) this.setPersisted(false);
       if (this.stopped) {
-        this.usage.used = Math.max(0, this.usage.used - bytes); // never sent
+        this.refund(bytes, day); // never sent
         throw new Error(t('stopped', lang));
       }
       const started = this.now();
@@ -578,7 +604,7 @@ export class FishAudioApp {
       try {
         result = await this.send(cfg, { text, voice, language }, left);
       } catch (err) {
-        this.failed(err, cfg, bytes);
+        this.failed(err, cfg, bytes, day);
         throw new Error(this.message(err, lang), { cause: err });
       }
       this.succeededWith(cfg);
@@ -590,6 +616,7 @@ export class FishAudioApp {
         audio: `audio/mpeg;base64,${result.audio.toString('base64')}`,
         bytes: result.audio.length,
         voice,
+        language,
         model: cfg.model,
         speed: cfg.speed,
       };
@@ -640,14 +667,14 @@ export class FishAudioApp {
     this.publishStatus();
   }
 
-  failed(err, cfg, bytes) {
+  failed(err, cfg, bytes, day) {
     const kind = err instanceof SpeechError ? err.kind : 'network';
     // Answered with an error status (or never sent): not billed. A timeout, a
     // cut connection or a 200 whose clip is unusable may have been billed: it
     // stays counted.
     const answered = err instanceof SpeechError && typeof err.status === 'number';
     const notSent = err instanceof SpeechError && err.sent === false;
-    if (answered || notSent) this.usage.used = Math.max(0, this.usage.used - bytes);
+    if (answered || notSent) this.refund(bytes, day);
     if (kind === 'refused') {
       const salt = randomBytes(16).toString('hex');
       this.refused = { salt, fp: prints(salt, cfg) };
@@ -696,20 +723,18 @@ export class FishAudioApp {
       };
     }
     this.rollDay();
-    if (this.usage.used >= cfg.dailyLimit) {
+    const limit = this.limitFor(cfg);
+    if (this.usage.used >= limit) {
       return {
         ok: false,
-        key: 'limit_reached',
-        vars: { limit: cfg.dailyLimit, used: this.usage.used },
+        key: limit < cfg.dailyLimit ? 'limit_fallback' : 'limit_reached',
+        vars: { limit, used: this.usage.used },
       };
     }
     // /data not read, read-only or slow: the count is not saved (the limit,
     // the pause and a refusal kept there may also be unknown).
-    if (
-      (!this.storeReady || this.persisted === false) &&
-      (this.outcome === 'working' || this.outcome === 'ready')
-    ) {
-      return { ok: true, key: 'not_persisted' };
+    if (this.degraded() && (this.outcome === 'working' || this.outcome === 'ready')) {
+      return { ok: true, key: 'not_persisted', vars: { limit } };
     }
     if (this.outcome === 'working') {
       return { ok: true, key: 'working', vars: { model: cfg.model, used: this.usage.used } };

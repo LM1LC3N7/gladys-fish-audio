@@ -50,20 +50,20 @@
   {
     "name": "daily limit not checked",
     "file": "src/app.js",
-    "from": "if (this.usage.used + bytes > cfg.dailyLimit) {",
+    "from": "if (this.usage.used + bytes > limit) {",
     "to": "if (false) {"
   },
   {
     "name": "refunded on a timeout",
     "file": "src/app.js",
-    "from": "if (answered || notSent) this.usage.used",
-    "to": "if (true) this.usage.used"
+    "from": "if (answered || notSent) this.refund(",
+    "to": "if (true) this.refund("
   },
   {
     "name": "never refunded",
     "file": "src/app.js",
-    "from": "if (answered || notSent) this.usage.used",
-    "to": "if (false) this.usage.used"
+    "from": "if (answered || notSent) this.refund(",
+    "to": "if (false) this.refund("
   },
   {
     "name": "bytes counted as characters",
@@ -188,14 +188,14 @@
   {
     "name": "cache key without the voice",
     "file": "src/app.js",
-    "from": "sha256(JSON.stringify([model, voice, speed, text]));",
-    "to": "sha256(JSON.stringify([model, speed, text]));"
+    "from": "sha256(JSON.stringify([model, voice, speed, language, text]))",
+    "to": "sha256(JSON.stringify([model, speed, language, text]))"
   },
   {
     "name": "cache key without the model",
     "file": "src/app.js",
-    "from": "sha256(JSON.stringify([model, voice, speed, text]));",
-    "to": "sha256(JSON.stringify([voice, speed, text]));"
+    "from": "sha256(JSON.stringify([model, voice, speed, language, text]))",
+    "to": "sha256(JSON.stringify([voice, speed, language, text]))"
   },
   {
     "name": "cache never expires",
@@ -290,7 +290,7 @@
   {
     "name": "/data not saved not said",
     "file": "src/app.js",
-    "from": "(!this.storeReady || this.persisted === false) &&",
+    "from": "this.degraded() &&",
     "to": "false &&"
   },
   {
@@ -302,7 +302,7 @@
   {
     "name": "stop during the write ignored",
     "file": "src/app.js",
-    "from": "        this.usage.used = Math.max(0, this.usage.used - bytes); // never sent\n        throw new Error(t('stopped', lang));",
+    "from": "        this.refund(bytes, day); // never sent\n        throw new Error(t('stopped', lang));",
     "to": "        void 0;"
   },
   {
@@ -442,5 +442,59 @@
     "file": "src/config.js",
     "from": "return config.voices[lang] || config.voices[config.defaultLanguage] || '';",
     "to": "return config.voices[lang] || '';"
+  },
+  {
+    "name": "no reserve budget while /data is not read or not saved",
+    "file": "src/app.js",
+    "from": "return this.degraded() ? Math.min(cfg.dailyLimit, FALLBACK_DAILY_BYTES) : cfg.dailyLimit;",
+    "to": "return cfg.dailyLimit;"
+  },
+  {
+    "name": "reserve budget ignores a /data never read",
+    "file": "src/app.js",
+    "from": "return !this.storeReady || this.persisted === false;",
+    "to": "return this.persisted === false;"
+  },
+  {
+    "name": "reserve budget ignores a failed write",
+    "file": "src/app.js",
+    "from": "return !this.storeReady || this.persisted === false;",
+    "to": "return !this.storeReady;"
+  },
+  {
+    "name": "reserve budget not capped by a lower limit",
+    "file": "src/app.js",
+    "from": "Math.min(cfg.dailyLimit, FALLBACK_DAILY_BYTES)",
+    "to": "FALLBACK_DAILY_BYTES"
+  },
+  {
+    "name": "reserve budget raised to 20,000 bytes",
+    "file": "src/constants.js",
+    "from": "export const FALLBACK_DAILY_BYTES = 2000;",
+    "to": "export const FALLBACK_DAILY_BYTES = 20_000;"
+  },
+  {
+    "name": "status does not use the reserve budget",
+    "file": "src/app.js",
+    "from": "    const limit = this.limitFor(cfg);\n    if (this.usage.used >= limit) {",
+    "to": "    const limit = cfg.dailyLimit;\n    if (this.usage.used >= limit) {"
+  },
+  {
+    "name": "language missing from the cache key",
+    "file": "src/app.js",
+    "from": "sha256(JSON.stringify([model, voice, speed, language, text]))",
+    "to": "sha256(JSON.stringify([model, voice, speed, text]))"
+  },
+  {
+    "name": "refund to the current day whatever the day counted",
+    "file": "src/app.js",
+    "from": "if (day === this.usage.day) this.usage.used",
+    "to": "if (true) this.usage.used"
+  },
+  {
+    "name": "opaque redirect classified as invalid",
+    "file": "src/fish.js",
+    "from": "if (type === 'opaqueredirect' || status === 0) {",
+    "to": "if (false) {"
   }
 ]

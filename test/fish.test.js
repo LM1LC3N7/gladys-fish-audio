@@ -273,6 +273,9 @@ test('classify: unknown codes kept out, not-sent codes recognised', () => {
   const aborted = classifyNetwork(new Error('x'), AbortSignal.abort());
   assert.equal(aborted.kind, 'timeout');
   assert.equal(classifyStatus(302).kind, 'bad_answer');
+  assert.equal(classifyStatus(0).kind, 'bad_answer');
+  assert.equal(classifyStatus(0).code, 'redirect');
+  assert.equal(classifyStatus(200, undefined, 'opaqueredirect').kind, 'bad_answer');
   assert.equal(classifyStatus(401).detail, undefined);
 });
 

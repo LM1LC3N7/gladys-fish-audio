@@ -65,7 +65,12 @@ function retryAfterOf(headers) {
 }
 
 /** The SpeechError of an HTTP status other than 200 (the body is never read). */
-export function classifyStatus(status, headers) {
+export function classifyStatus(status, headers, type) {
+  // `redirect: 'manual'` gives an opaque redirect (type "opaqueredirect",
+  // status 0): a 3xx the integration never follows, so not a status of Fish Audio.
+  if (type === 'opaqueredirect' || status === 0) {
+    return new SpeechError('bad_answer', { status: 0, code: 'redirect' });
+  }
   const code = `HTTP ${status}`;
   // 401: "No permission": the key is wrong or revoked.
   if (status === 401) return new SpeechError('refused', { status, code });
@@ -164,9 +169,9 @@ export function createSpeech({ key, endpoint = ENDPOINT, userAgent, fetch: fetch
       } catch (err) {
         throw classifyNetwork(err, signal);
       }
-      if (res.status !== 200) {
+      if (res.status !== 200 || res.type === 'opaqueredirect') {
         res.body?.cancel().catch(() => {});
-        throw classifyStatus(res.status, res.headers);
+        throw classifyStatus(res.status, res.headers, res.type);
       }
       const type = String(res.headers.get('content-type') ?? '')
         .split(';')[0]

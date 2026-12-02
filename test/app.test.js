@@ -9,7 +9,10 @@ import assert from 'node:assert/strict';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { billableBytes, cleanText, nextDay, prints } from '../src/app.js';
 import { SpeechError } from '../src/fish.js';
-import { createMemoryStore } from '../src/store.js';
+import { FileStore, createMemoryStore } from '../src/store.js';
+import { chmod, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { testClock } from './helpers/clock.js';
 import {
   CONFIG,
@@ -691,7 +694,7 @@ test('/data failing never blocks a synthesis; the limit holds in memory; the sta
   assert.equal((await gladys.fake.ttsSynthesize('x'.repeat(600), 'en')).success, true);
   assert.match(
     lastStatus(gladys)[1],
-    /daily counter is not saved.*only guaranteed until the next restart/,
+    /daily counter is not saved.*only a reserve budget of 1000 bytes/,
   );
   const over = await gladys.fake.ttsSynthesize('y'.repeat(600), 'en');
   assert.match(over.error, /daily limit/);
@@ -968,4 +971,98 @@ test('a cut connection stays counted (maybe billed), never sent again', async ()
   assert.equal(app.usage.used, 5);
   await clock.advance(HOUR);
   assert.equal(fish.calls.length, 1);
+});
+
+const LONG = 'x'.repeat(900);
+
+test('/data never read or never written: only the reserve budget (2,000 bytes), the status says so', async () => {
+  // Never read: unreadable after a limit was reached.
+  const store = createMemoryStore({ usage: { day: '2026-11-11', used: 20_000 } });
+  store.unreadable = true;
+  const { gladys, fish } = await makeApp({ store });
+  assert.match(lastStatus(gladys)[1], /only a reserve budget of 2000 bytes/);
+  assert.equal((await gladys.fake.ttsSynthesize(`a${LONG}`, 'en')).success, true);
+  assert.equal((await gladys.fake.ttsSynthesize(`b${LONG}`, 'en')).success, true);
+  const refusedAck = await gladys.fake.ttsSynthesize(`c${LONG}`, 'en');
+  assert.equal(refusedAck.success, false);
+  assert.match(JSON.stringify(refusedAck), /reserve budget of 2000 bytes/);
+  assert.equal(fish.calls.length, 2);
+
+  // Written nowhere: every send counted in memory, the reserve budget applies.
+  const ro = createMemoryStore();
+  ro.failSave = true;
+  const second = await makeApp({ store: ro });
+  assert.equal((await second.gladys.fake.ttsSynthesize(`a${LONG}`, 'en')).success, true);
+  assert.equal((await second.gladys.fake.ttsSynthesize(`b${LONG}`, 'en')).success, true);
+  assert.equal((await second.gladys.fake.ttsSynthesize(`c${LONG}`, 'en')).success, false);
+  assert.equal(second.fish.calls.length, 2);
+  // The volume comes back: the next try writes again and lifts the reserve budget.
+  ro.failSave = false;
+  await second.gladys.fake.ttsSynthesize(`d${LONG}`, 'en');
+  assert.equal(second.app.persisted, true);
+  assert.equal((await second.gladys.fake.ttsSynthesize(`e${LONG}`, 'en')).success, true);
+
+  // A /data really empty (first start) keeps the normal limit.
+  const empty = await makeApp({ store: createMemoryStore() });
+  for (const c of 'abcde') {
+    assert.equal((await empty.gladys.fake.ttsSynthesize(`${c}${LONG}`, 'en')).success, true);
+  }
+  // A limit below the reserve budget stays the limit.
+  const low = await makeApp({ store, config: { ...CONFIG, daily_byte_limit: 500 } });
+  assert.equal((await low.gladys.fake.ttsSynthesize(`a${LONG}`, 'en')).success, false);
+});
+
+test('limit reached, /data file made unreadable (chmod 000), restart: refused past the reserve budget', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'fish-audio-fallback-'));
+  t.after(async () => {
+    await chmod(join(dir, 'fish-audio.json'), 0o600).catch(() => {});
+    await rm(dir, { recursive: true, force: true });
+  });
+  const config = { ...CONFIG, daily_byte_limit: 3000 };
+  const first = await makeApp({ store: new FileStore({ dir }), config });
+  for (const c of 'abc') {
+    assert.equal((await first.gladys.fake.ttsSynthesize(`${c}${LONG}`, 'en')).success, true);
+  }
+  assert.equal((await first.gladys.fake.ttsSynthesize(`d${LONG}`, 'en')).success, false);
+  await first.app.stop();
+  await chmod(join(dir, 'fish-audio.json'), 0o000);
+  const second = await makeApp({ store: new FileStore({ dir }), config });
+  assert.equal((await second.gladys.fake.ttsSynthesize(`e${LONG}`, 'en')).success, true);
+  assert.equal((await second.gladys.fake.ttsSynthesize(`f${LONG}`, 'en')).success, true);
+  const ack = await second.gladys.fake.ttsSynthesize(`g${LONG}`, 'en');
+  assert.equal(ack.success, false);
+  assert.match(JSON.stringify(ack), /reserve budget/);
+  assert.equal(second.fish.calls.length, 2);
+});
+
+test('the language is part of the cache key', async () => {
+  const { gladys, fish } = await makeApp({ config: { api_key: KEY } });
+  await gladys.fake.ttsSynthesize('Hello', 'fr');
+  await gladys.fake.ttsSynthesize('Hello', 'en');
+  await gladys.fake.ttsSynthesize('Hello', 'fr');
+  assert.deepEqual(
+    fish.calls.map((c) => c.language),
+    ['fr', 'en'],
+  );
+});
+
+test('a refund after midnight UTC goes to the day the bytes were counted on', async () => {
+  const clock = testClock({ start: Date.UTC(2026, 10, 11, 23, 59, 50) });
+  let n = 0;
+  const fish = fakeSpeech(async () => {
+    n += 1;
+    if (n === 1) {
+      await new Promise((resolve) => clock.timers.setTimeout(resolve, 20 * SECOND));
+      throw new SpeechError('invalid', { status: 400, code: 'HTTP 400' });
+    }
+    return { audio: MP3 };
+  });
+  const { gladys, app } = await makeApp({ fish, clock });
+  const first = gladys.fake.ttsSynthesize('Hello', 'en'); // counted on 11-11, refused at 00:00:10
+  await settle();
+  await clock.advance(15 * SECOND); // midnight passed
+  assert.equal((await gladys.fake.ttsSynthesize('Other', 'en')).success, true); // 5 bytes, 11-12
+  await clock.advance(5 * SECOND);
+  assert.equal((await first).success, false);
+  assert.deepEqual(app.usage, { day: '2026-11-12', used: 5 });
 });

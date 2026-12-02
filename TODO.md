@@ -85,9 +85,17 @@
   announcement or the Test button. The status says "Ready", not "Connected".
 - **Cache**: 50 clips, 20 MB of base64, 7 days, in memory only; identical
   requests at the same moment share the request in flight.
-- **/data never blocks a synthesis** (as gladys-azure-speech): the count is
-  checked in memory; the write is awaited 1 s at most; the status says when
-  the counter is not saved.
+- **/data never blocks a synthesis, but never opens the cap either** (review
+  r1; paid per byte, unlike azure-speech): the count is checked in memory, the
+  write awaited 1 s at most. While /data was never read (unreadable,
+  read-only, missing by mistake) or cannot be written, only a reserve budget
+  holds for the day: the smaller of the daily limit and 2,000 bytes
+  (`FALLBACK_DAILY_BYTES`), every send counted in memory, the status says so
+  (`not_persisted`, then `limit_fallback`), lifted when /data is read or
+  written again. A /data truly empty (ENOENT, first start) keeps the normal
+  limit. A refund only goes to the UTC day the bytes were counted on; the
+  language is part of the cache key; a redirect (opaque, status 0, or 3xx)
+  is `bad_answer`.
 - **No categories beyond `assistants`** (the spec of the `tts` type).
 - **Concurrency 2** (the pay-as-you-go plan allows 5, shared with speech to
   text): leaves room for the user's other uses of the key.

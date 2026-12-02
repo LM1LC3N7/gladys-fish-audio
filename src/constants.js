@@ -71,3 +71,9 @@ export const CONFIG_WAIT_MS = 3_000;
 export const DEFAULT_DAILY_LIMIT = 20_000;
 export const MIN_DAILY_LIMIT = 500;
 export const MAX_DAILY_LIMIT = 10_000_000;
+/**
+ * While /data was never read (unreadable, read-only volume, not mounted) or
+ * cannot be written, the count may be lost at a restart: the day's budget is
+ * then the smaller of the daily limit and this many bytes (0.03 USD).
+ */
+export const FALLBACK_DAILY_BYTES = 2000;

@@ -35,11 +35,14 @@ Pour garder la facture sous contrôle :
   le départ de chaque requête, et écrite dans `/data` (écriture attendue 1 s au plus) ; une fois atteinte, plus
   rien n’est envoyé avant le jour suivant (UTC) ou une limite plus haute. Une requête qui a pu être facturée (pas
   de réponse, connexion coupée, clip inutilisable) reste comptée ; une requête à laquelle Fish Audio a répondu par
-  un code d’erreur ne l’est pas. Une annonce n’est pas retenue par `/data` plus de 3 s : quand il n’est pas encore
-  lu (2 s au plus), en lecture seule ou lent, la requête part quand même et le statut dit « le compteur quotidien
-  n’est pas enregistré : le plafond n’est garanti que jusqu’au prochain redémarrage ». Une coupure de courant ou
-  un plantage au mauvais moment peut perdre le compte d’une requête.
-- Le même texte dans la même voix, le même modèle et la même vitesse est rejoué depuis la mémoire (7 jours, 50
+  un code d’erreur ne l’est pas. Une annonce n’est pas retenue par `/data` plus de 3 s (2 s au plus pour la première
+  lecture, 1 s pour une écriture). Tant que `/data` n’a pas pu être lu (illisible, en lecture seule, mal monté) ou
+  ne peut pas être écrit, le compte pourrait être perdu au redémarrage : l’intégration n’a alors qu’un **budget de
+  secours** pour le jour, le plus petit entre votre limite quotidienne et 2 000 octets (environ 0,03 USD), chaque
+  requête étant comptée en mémoire. Au-delà, rien n’est envoyé et le statut le dit ; cela se lève dès que `/data`
+  est relu ou réécrit. Un `/data` réellement vide (premier démarrage) garde la limite normale. Une coupure de
+  courant ou un plantage au mauvais moment peut perdre le compte d’une requête.
+- Le même texte dans la même voix, la même langue, le même modèle et la même vitesse est rejoué depuis la mémoire (7 jours, 50
   clips, perdus au redémarrage), sans être facturé deux fois ; demandé plusieurs fois à la fois (une scène qui
   annonce sur plusieurs enceintes), il ne fait qu’une requête dont tous partagent la réponse.
 - Au plus 2 requêtes à la fois (la formule à l’usage en permet 5) et 8 en attente ; au-delà, au même moment, elles

@@ -37,8 +37,12 @@ export const ALL_TEXTS = {
     fr: 'Prêt. La clé est vérifiée par Fish Audio à la première annonce ou avec le bouton Tester.',
   },
   not_persisted: {
-    en: 'Ready, but the daily counter is not saved (/data unread, read-only or slow): the limit is only guaranteed until the next restart.',
-    fr: 'Prêt, mais le compteur quotidien n’est pas enregistré (/data non lu, en lecture seule ou lent) : le plafond n’est garanti que jusqu’au prochain redémarrage.',
+    en: 'Ready, but the daily counter is not saved (/data unread, read-only or slow): only a reserve budget of {limit} bytes is allowed today until it is.',
+    fr: 'Prêt, mais le compteur quotidien n’est pas enregistré (/data non lu, en lecture seule ou lent) : seul un budget de secours de {limit} octets est permis aujourd’hui tant qu’il ne l’est pas.',
+  },
+  limit_fallback: {
+    en: 'The reserve budget of {limit} bytes of text is reached ({used} sent today, UTC) while /data is unread or cannot be written: nothing more is sent until it works again, or tomorrow (UTC).',
+    fr: 'Le budget de secours de {limit} octets de texte est atteint ({used} envoyés aujourd’hui, UTC) alors que /data est illisible ou non inscriptible : plus rien n’est envoyé tant qu’il ne refonctionne pas, ou avant demain (UTC).',
   },
   working: {
     en: 'Fish Audio answered (model {model}); {used} bytes of text sent today (UTC).',

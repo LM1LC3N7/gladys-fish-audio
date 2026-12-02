@@ -34,10 +34,13 @@ To keep the bill under control:
   leaves, and written to `/data` (the write waited for 1 s at most); once reached, nothing more is sent until the
   next day (UTC) or a higher limit. A request that may have been billed (no answer, connection cut, unusable clip)
   stays counted; a request Fish Audio answered with an error status is not. An announcement is not held up by
-  `/data` more than 3 s: when it is not read yet (2 s at most), read-only or slow, the request leaves all the same
-  and the status says "the daily counter is not saved: the limit is only guaranteed until the next restart". A
+  `/data` more than 3 s (2 s at most for the first read, 1 s for a write). As long as `/data` could not be read
+  (unreadable, read-only, mounted wrongly) or cannot be written, the count could be lost at a restart, so the
+  integration only has a **reserve budget** for the day: the smaller of your daily limit and 2,000 bytes (about
+  0.03 USD), every request counted in memory. Past it, nothing is sent and the status says so; it lifts as soon as
+  `/data` is read again or written again. A `/data` that is really empty (first start) keeps the normal limit. A
   cut of power or a crash at the wrong moment can lose the count of one request.
-- The same text in the same voice, model and speed is played again from memory (7 days, 50 clips, lost at a
+- The same text in the same voice, language, model and speed is played again from memory (7 days, 50 clips, lost at a
   restart), not billed twice; asked several times at once (a scene announcing on several speakers), it makes one
   request whose answer all share.
 - At most 2 requests at once (the pay-as-you-go plan allows 5) and 8 waiting; more at the same moment are refused
