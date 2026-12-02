@@ -1,6 +1,6 @@
 {
   "name": "gladys-fish-audio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Fish Audio voices (library or cloned) for Gladys Assistant: a text-to-speech provider with your own API key.",
   "type": "module",
