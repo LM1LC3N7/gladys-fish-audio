@@ -1,0 +1,446 @@
+[
+  {
+    "name": "refused keys sent again",
+    "file": "src/app.js",
+    "from": "if (!allowRefused && this.isRefused(cfg)) throw",
+    "to": "if (false) throw"
+  },
+  {
+    "name": "no pause gate",
+    "file": "src/app.js",
+    "from": "    if (left > 0) {\n      throw new Error(",
+    "to": "    if (false) {\n      throw new Error("
+  },
+  {
+    "name": "pause never doubled",
+    "file": "src/app.js",
+    "from": "this.pauseStep ? Math.min(this.pauseStep * 2, PAUSE_MAX_MS) : PAUSE_MIN_MS",
+    "to": "PAUSE_MIN_MS"
+  },
+  {
+    "name": "pause doubled without a ceiling",
+    "file": "src/app.js",
+    "from": "Math.min(this.pauseStep * 2, PAUSE_MAX_MS)",
+    "to": "this.pauseStep * 2"
+  },
+  {
+    "name": "Retry-After unbounded",
+    "file": "src/app.js",
+    "from": "Math.min(err.retryAfterMs, RETRY_AFTER_MAX_MS)",
+    "to": "err.retryAfterMs"
+  },
+  {
+    "name": "far future pause from /data accepted",
+    "file": "src/app.js",
+    "from": "if (left > 0 && left <= RETRY_AFTER_MAX_MS) {",
+    "to": "if (left > 0) {"
+  },
+  {
+    "name": "402 does not pause",
+    "file": "src/app.js",
+    "from": "const PAUSING = new Set(['throttled', 'unavailable', 'no_credit']);",
+    "to": "const PAUSING = new Set(['throttled', 'unavailable']);"
+  },
+  {
+    "name": "credit pause not kept in /data",
+    "file": "src/app.js",
+    "from": "if (pause.credit === true) this.pauseCredit = true;",
+    "to": ""
+  },
+  {
+    "name": "daily limit not checked",
+    "file": "src/app.js",
+    "from": "if (this.usage.used + bytes > cfg.dailyLimit) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "refunded on a timeout",
+    "file": "src/app.js",
+    "from": "if (answered || notSent) this.usage.used",
+    "to": "if (true) this.usage.used"
+  },
+  {
+    "name": "never refunded",
+    "file": "src/app.js",
+    "from": "if (answered || notSent) this.usage.used",
+    "to": "if (false) this.usage.used"
+  },
+  {
+    "name": "bytes counted as characters",
+    "file": "src/app.js",
+    "from": "export const billableBytes = (text) => Buffer.byteLength(text, 'utf8');",
+    "to": "export const billableBytes = (text) => text.length;"
+  },
+  {
+    "name": "text not bounded in bytes",
+    "file": "src/app.js",
+    "from": "if (billableBytes(text) <= maxBytes) return { text, cut: false };",
+    "to": "return { text, cut: false };"
+  },
+  {
+    "name": "cut splits a character",
+    "file": "src/app.js",
+    "from": "if (bytes + n > maxBytes) break;",
+    "to": "if (bytes > maxBytes) break;"
+  },
+  {
+    "name": "cut not at a space",
+    "file": "src/app.js",
+    "from": "if (space >= kept.length / 2) kept = kept.slice(0, space);",
+    "to": ""
+  },
+  {
+    "name": "clip read without bound",
+    "file": "src/fish.js",
+    "from": "if (size > max) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "no deadline on the request",
+    "file": "src/app.js",
+    "from": "const timer = this.timers.setTimeout(() => controller.abort(), left);",
+    "to": "const timer = undefined;"
+  },
+  {
+    "name": "queue unbounded",
+    "file": "src/app.js",
+    "from": "if (this.waiting.length >= MAX_WAITING)",
+    "to": "if (false)"
+  },
+  {
+    "name": "in flight unbounded",
+    "file": "src/app.js",
+    "from": "if (this.inFlight < MAX_IN_FLIGHT) {",
+    "to": "if (true) {"
+  },
+  {
+    "name": "/data written before it was read",
+    "file": "src/app.js",
+    "from": "    if (!this.storeReady) return Promise.resolve(false);\n",
+    "to": ""
+  },
+  {
+    "name": "second read of /data while one hangs",
+    "file": "src/app.js",
+    "from": "if (this.loading || this.storeReady || this.stopped) return this.loading;",
+    "to": "if (this.storeReady || this.stopped) return this.loading;"
+  },
+  {
+    "name": "/data read once only",
+    "file": "src/app.js",
+    "from": "          this.loadStore();\n        }, STORE_RETRY_MS);",
+    "to": "        }, STORE_RETRY_MS);"
+  },
+  {
+    "name": "first /data read not awaited",
+    "file": "src/app.js",
+    "from": "waits.push(within(this.firstLoad, STORE_LOAD_BUDGET_MS, this.timers));",
+    "to": "void 0;"
+  },
+  {
+    "name": "getConfig retried once",
+    "file": "src/app.js",
+    "from": "          this.refreshConfig(Math.min(delay * 2, CONFIG_RETRY_MAX_MS));\n",
+    "to": ""
+  },
+  {
+    "name": "getConfig spacing not growing",
+    "file": "src/app.js",
+    "from": "this.refreshConfig(Math.min(delay * 2, CONFIG_RETRY_MAX_MS));",
+    "to": "this.refreshConfig(delay);"
+  },
+  {
+    "name": "client kept after a key change",
+    "file": "src/app.js",
+    "from": "if (!this.client || this.clientKey !== key) {",
+    "to": "if (!this.client) {"
+  },
+  {
+    "name": "new key blocked in the same process",
+    "file": "src/app.js",
+    "from": "if (this.refusedFull) return this.refusedFull === sha256(credsOf(cfg));",
+    "to": "if (this.refusedFull && false) return true;"
+  },
+  {
+    "name": "one print only after a restart",
+    "file": "src/app.js",
+    "from": "return a === refused.fp[0] && b === refused.fp[1];",
+    "to": "return a === refused.fp[0];"
+  },
+  {
+    "name": "success does not lift the refusal",
+    "file": "src/app.js",
+    "from": "    this.refused = null;\n    this.refusedFull = null;\n    this.succeeded = { key: cfg.key };",
+    "to": "    this.succeeded = { key: cfg.key };"
+  },
+  {
+    "name": "Test button blocked by a refusal",
+    "file": "src/app.js",
+    "from": "      allowRefused: true,\n",
+    "to": ""
+  },
+  {
+    "name": "status sent at every call",
+    "file": "src/app.js",
+    "from": "if (id === this.lastStatus) return;",
+    "to": ""
+  },
+  {
+    "name": "cache key without the voice",
+    "file": "src/app.js",
+    "from": "sha256(JSON.stringify([model, voice, speed, text]));",
+    "to": "sha256(JSON.stringify([model, speed, text]));"
+  },
+  {
+    "name": "cache key without the model",
+    "file": "src/app.js",
+    "from": "sha256(JSON.stringify([model, voice, speed, text]));",
+    "to": "sha256(JSON.stringify([voice, speed, text]));"
+  },
+  {
+    "name": "cache never expires",
+    "file": "src/app.js",
+    "from": "if (this.now() - hit.at > CACHE_TTL_MS) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "cache unbounded",
+    "file": "src/app.js",
+    "from": "if (this.cache.size <= CACHE_MAX_ENTRIES && this.cacheChars <= CACHE_MAX_CHARS) break;",
+    "to": "break;"
+  },
+  {
+    "name": "control characters kept",
+    "file": "src/app.js",
+    "from": ".replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, ' ')",
+    "to": ""
+  },
+  {
+    "name": "lone surrogates kept",
+    "file": "src/app.js",
+    "from": ".replace(/[\\uFFFE\\uFFFF]|[\\uD800-\\uDFFF]/gu, ' ')",
+    "to": ""
+  },
+  {
+    "name": "timeout of the waiters removed",
+    "file": "src/app.js",
+    "from": "          reject(new Error(t('timeout', lang)));",
+    "to": ""
+  },
+  {
+    "name": "stop leaves the store timer",
+    "file": "src/app.js",
+    "from": "for (const timer of [this.configTimer, this.storeTimer]) this.timers.clearTimeout(timer);",
+    "to": "this.timers.clearTimeout(this.configTimer);"
+  },
+  {
+    "name": "day never rolls",
+    "file": "src/app.js",
+    "from": "if (day > this.usage.day) this.usage = { day, used: 0 };",
+    "to": ""
+  },
+  {
+    "name": "day rolls backwards",
+    "file": "src/app.js",
+    "from": "if (day > this.usage.day)",
+    "to": "if (day !== this.usage.day)"
+  },
+  {
+    "name": "identical requests not shared",
+    "file": "src/app.js",
+    "from": "    if (inFlight) return inFlight;\n",
+    "to": ""
+  },
+  {
+    "name": "gate not checked after the queue",
+    "file": "src/app.js",
+    "from": "      this.gate(cfg, bytes, lang, { allowRefused });\n",
+    "to": ""
+  },
+  {
+    "name": "no gate before the queue",
+    "file": "src/app.js",
+    "from": "    this.gate(this.config, bytes, lang, { allowRefused });\n",
+    "to": ""
+  },
+  {
+    "name": "fixed salt",
+    "file": "src/app.js",
+    "from": "randomBytes(16).toString('hex')",
+    "to": "'0123456789abcdef0123456789abcdef'"
+  },
+  {
+    "name": "another day counted",
+    "file": "src/app.js",
+    "from": "usage.day >= this.usage.day &&",
+    "to": ""
+  },
+  {
+    "name": "day far ahead kept",
+    "file": "src/app.js",
+    "from": "const day = usage.day === nextDay(this.usage.day) ? usage.day : this.usage.day;",
+    "to": "const day = usage.day;"
+  },
+  {
+    "name": "day format not checked",
+    "file": "src/app.js",
+    "from": "/^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$/.test(usage.day) &&",
+    "to": ""
+  },
+  {
+    "name": "/data not saved not said",
+    "file": "src/app.js",
+    "from": "(!this.storeReady || this.persisted === false) &&",
+    "to": "false &&"
+  },
+  {
+    "name": "slow write not flagged",
+    "file": "src/app.js",
+    "from": "      if (!saved) this.setPersisted(false);\n",
+    "to": ""
+  },
+  {
+    "name": "stop during the write ignored",
+    "file": "src/app.js",
+    "from": "        this.usage.used = Math.max(0, this.usage.used - bytes); // never sent\n        throw new Error(t('stopped', lang));",
+    "to": "        void 0;"
+  },
+  {
+    "name": "count written after the answer",
+    "file": "src/app.js",
+    "from": "const saved = await within(this.save(), SAVE_BUDGET_MS, this.timers, false);",
+    "to": "const saved = true;"
+  },
+  {
+    "name": "limit not counted in memory before sending",
+    "file": "src/app.js",
+    "from": "      this.usage.used += bytes;\n",
+    "to": ""
+  },
+  {
+    "name": "directory not synced after the rename",
+    "file": "src/store.js",
+    "from": "        await dir.sync();\n",
+    "to": ""
+  },
+  {
+    "name": "403 taken as a refusal",
+    "file": "src/fish.js",
+    "from": "if (status === 403) return new SpeechError('denied'",
+    "to": "if (status === 403) return new SpeechError('refused'"
+  },
+  {
+    "name": "402 taken as a refusal",
+    "file": "src/fish.js",
+    "from": "    return new SpeechError('no_credit',",
+    "to": "    return new SpeechError('refused',"
+  },
+  {
+    "name": "401 not a refusal",
+    "file": "src/fish.js",
+    "from": "if (status === 401) return new SpeechError('refused'",
+    "to": "if (status === 401) return new SpeechError('invalid'"
+  },
+  {
+    "name": "429 without a pause",
+    "file": "src/fish.js",
+    "from": "    return new SpeechError('throttled',",
+    "to": "    return new SpeechError('invalid',"
+  },
+  {
+    "name": "redirect followed",
+    "file": "src/fish.js",
+    "from": "redirect: 'manual',",
+    "to": "redirect: 'follow',"
+  },
+  {
+    "name": "declared length not checked",
+    "file": "src/fish.js",
+    "from": "if (Number.isFinite(length) && length > MAX_AUDIO_BYTES) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "refused connection counted as sent",
+    "file": "src/fish.js",
+    "from": "sent: !NOT_SENT.has(code)",
+    "to": "sent: true"
+  },
+  {
+    "name": "cut connection taken as never sent",
+    "file": "src/fish.js",
+    "from": "sent: !NOT_SENT.has(code)",
+    "to": "sent: false"
+  },
+  {
+    "name": "foreign error code shown",
+    "file": "src/fish.js",
+    "from": "typeof code === 'string' && /^[A-Z_]{2,40}$/.test(code) ? code : 'network'",
+    "to": "String(code)"
+  },
+  {
+    "name": "error body read",
+    "file": "src/fish.js",
+    "from": "        res.body?.cancel().catch(() => {});\n        throw classifyStatus(res.status, res.headers);",
+    "to": "        await res.text().catch(() => {});\n        throw classifyStatus(res.status, res.headers);"
+  },
+  {
+    "name": "any content type accepted",
+    "file": "src/fish.js",
+    "from": "if (!AUDIO_TYPES.has(type)) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "MP3 bytes not checked",
+    "file": "src/fish.js",
+    "from": "if (!looksLikeMp3(audio)) throw",
+    "to": "if (false) throw"
+  },
+  {
+    "name": "speed 1 sends a prosody",
+    "file": "src/fish.js",
+    "from": "if (speed !== '1') body.prosody",
+    "to": "body.prosody"
+  },
+  {
+    "name": "key not refused when malformed",
+    "file": "src/config.js",
+    "from": "if (!KEY.test(key)) return",
+    "to": "if (false) return"
+  },
+  {
+    "name": "unknown model accepted",
+    "file": "src/config.js",
+    "from": "if (model.bad) return",
+    "to": "if (false) return"
+  },
+  {
+    "name": "voice address of another site accepted",
+    "file": "src/config.js",
+    "from": "https:\\/\\/(?:www\\.)?fish\\.audio\\/",
+    "to": "https:\\/\\/(?:[a-z.]+\\.)?[a-z]+\\.[a-z]+\\/"
+  },
+  {
+    "name": "voice id not checked",
+    "file": "src/config.js",
+    "from": "if (id === undefined) return { ok: false, reason: 'voice_invalid' };",
+    "to": ""
+  },
+  {
+    "name": "limit decimal accepted",
+    "file": "src/config.js",
+    "from": "if (typeof raw === 'string' && !/^\\d+$/.test(text(raw))) return undefined;",
+    "to": ""
+  },
+  {
+    "name": "non-string choice taken as the default",
+    "file": "src/config.js",
+    "from": "if (value !== undefined && value !== null && typeof value !== 'string') return { bad: true };",
+    "to": ""
+  },
+  {
+    "name": "voice of the default language not used",
+    "file": "src/config.js",
+    "from": "return config.voices[lang] || config.voices[config.defaultLanguage] || '';",
+    "to": "return config.voices[lang] || '';"
+  }
+]

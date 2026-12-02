@@ -1,61 +1,98 @@
-# Demo Devices Template
+# Fish Audio
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Gives Gladys the voices of **Fish Audio** (its voice library, or a voice you cloned there) for its announcements
+(the "Play a notification" scene action) and the voice assistant reply, with **the API key of your own Fish Audio
+account**. Unofficial: not affiliated with Fish Audio.
 
-## What you get
+This integration has never been tested with a real Fish Audio account yet: it was built from the Fish Audio API
+documentation (docs.fish.audio, "Text to Speech", December 2026) and tested against a local imitation of that API.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+## What it does
+
+Gladys sends a text (2,000 characters at most) and the language of the user. The integration picks the voice you
+chose for that language (French, English or German; the "Language when unknown" voice otherwise), asks Fish Audio
+for an MP3 clip (128 kbit/s) with the model you chose, and hands it to Gladys, which plays it on your speakers.
+
+Then, in Gladys, open **Integrations → Artificial Intelligence**, card **Voice**, and select **Fish Audio**.
+
+Limits of Gladys itself (not of this integration): the clip is served to speakers on your local network, and the
+voice assistant reply stays in text in an HTTPS page (see the Gladys documentation).
+
+## What it costs
+
+The Fish Audio API is billed **per UTF-8 byte of text**, from the API credit of your account (prices on
+[docs.fish.audio](https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits), December 2026):
+about 15 USD per million bytes for the three models offered here (`s3-pro`, `s2.1-pro`, `s2-pro`). An unaccented
+letter is 1 byte, an accented one 2, a Chinese character 3. The subscription plans of the Fish Audio app do not
+include API use: add API credit.
+
+To keep the bill under control:
+
+- **Maximum length of a text** (default 1,000 bytes, about a minute of speech): a longer text is cut before it is
+  sent, at a space when there is one in the second half.
+- **Daily limit** (default 20,000 bytes, about 0.30 USD a day at most): counted in memory before each request
+  leaves, and written to `/data` (the write waited for 1 s at most); once reached, nothing more is sent until the
+  next day (UTC) or a higher limit. A request that may have been billed (no answer, connection cut, unusable clip)
+  stays counted; a request Fish Audio answered with an error status is not. An announcement is not held up by
+  `/data` more than 3 s: when it is not read yet (2 s at most), read-only or slow, the request leaves all the same
+  and the status says "the daily counter is not saved: the limit is only guaranteed until the next restart". A
+  cut of power or a crash at the wrong moment can lose the count of one request.
+- The same text in the same voice, model and speed is played again from memory (7 days, 50 clips, lost at a
+  restart), not billed twice; asked several times at once (a scene announcing on several speakers), it makes one
+  request whose answer all share.
+- At most 2 requests at once (the pay-as-you-go plan allows 5) and 8 waiting; more at the same moment are refused
+  ("Too many announcements").
+- No retry: a request that may have left is not sent again by the integration (a retry could be billed twice).
+- Fish Audio stops by itself when the credit runs out (HTTP 402); keep the credit you add small, and the
+  automatic top-up of Fish Audio off if you want a hard stop.
+
+## Create the API key
+
+1. Create an account on [fish.audio](https://fish.audio), open **API Keys**
+   ([fish.audio/app/api-keys](https://fish.audio/app/api-keys/)) and create a key.
+2. Add API credit (the **API** billing, separate from the subscription plans).
+3. Choose voices in the library (or clone your own): the identifier of a voice is the 32 characters in the
+   address of its page, `https://fish.audio/m/<identifier>`. Paste the identifier or the whole address.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+| Field                            | What it does                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| API key                          | Kept by Gladys in its database, never shown again, sent only to Fish Audio (as a `Bearer` token).                                  |
+| Model                            | `s3-pro` (default), `s2.1-pro` or `s2-pro`, all about 15 USD per million bytes.                                                    |
+| French / English / German voice  | Optional. The identifier (or page address) of a Fish Audio voice. Empty: the voice of the default language, else Fish Audio's own. |
+| Language when unknown            | The voice used when Gladys sends no language or another one.                                                                       |
+| Speaking speed                   | 0.8× to 1.25× (`prosody.speed`).                                                                                                   |
+| Daily limit (bytes of text)      | 500 to 10,000,000; default 20,000.                                                                                                 |
+| Maximum length of a text (bytes) | 100 to 4,000; default 1,000.                                                                                                       |
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+The **Test the voice** button asks Fish Audio for a short sentence (about 50 billed bytes) with the saved settings
+and says how long it took. Nothing is played. It counts against the daily limit and waits for a pause like an
+announcement.
 
-## Actions
+## When something goes wrong
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+The status of the Configuration screen says why:
 
-## Scenes
+- **Fish Audio refused this API key** (HTTP 401: wrong, deleted or regenerated key): nothing more is sent with it,
+  even after a restart (once `/data` is read), until you enter another key or the **Test** button succeeds (it
+  sends anyway). `/data` keeps only two 8-bit prints of a salted hash of the refused key, never the key: a new
+  key is tried at once; after a restart, another key has 1 chance in 65,536 to look refused, and the Test button
+  then clears it.
+- **No API credit left** (HTTP 402): add credit on fish.audio. No request for 60 s, then 2, 4… minutes up to 1
+  hour while it goes on; the Test button waits too. This is not a refusal of the key.
+- **Denied** (HTTP 403): not a refusal of the key; the next announcement tries again.
+- **Slow down / Fish Audio failed** (HTTP 429 or 5xx): no request for 60 s, then 2, 4… minutes up to 1 hour if it
+  goes on (longer when the answer has a `Retry-After`, 6 hours at most); the Test button waits too. The pause is
+  kept in `/data` across a restart; a success ends it.
+- **Fish Audio refused the request** (HTTP 400, 404, 422 or another 4xx): usually a voice identifier that does
+  not exist; only the status code is shown (the body of the answer could quote your text); nothing is counted.
+- **Could not be reached, or the connection was cut**: a cut after the request left stays counted.
+- **Did not answer in time**: Gladys waits 30 s; the integration gives up at 25 s.
+- **Not an MP3 clip**: the answer was refused (and stays counted: it may have been billed).
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+## Privacy
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
-
-## Dashboard
-
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
-
-## Troubleshooting
-
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+The text to speak is sent to Fish Audio. The integration never writes it to the logs or to `/data` (only its
+length in bytes); the clips stay in memory only. A redirect from the Fish Audio address is never followed, so the
+key goes nowhere else.
