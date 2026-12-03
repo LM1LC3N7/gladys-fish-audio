@@ -99,3 +99,7 @@
 - **No categories beyond `assistants`** (the spec of the `tts` type).
 - **Concurrency 2** (the pay-as-you-go plan allows 5, shared with speech to
   text): leaves room for the user's other uses of the key.
+
+## Next patch
+
+- `stop()` waits for `this.store.flush?.()` without a bound (`src/app.js:186`): a hung /data write makes the stop hang. Bound the wait (1 s, as in `gladys-inworld-tts`). Seen during the lot 27 inworld-tts review.
