@@ -4,6 +4,7 @@
 // the error classes, the bounds on the answer, no redirect followed, no retry.
 // -----------------------------------------------------------------------------
 
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -17,6 +18,8 @@ import {
 } from '../src/fish.js';
 import { ENDPOINT } from '../src/constants.js';
 import { KEY, VOICE_FR } from './helpers/app.js';
+
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 /** A Fish Audio on 127.0.0.1: `handler(req, body, res)`; `requests` records each one. */
 async function fakeFishServer(handler) {
@@ -43,7 +46,7 @@ async function fakeFishServer(handler) {
 }
 
 const clientFor = (srv) =>
-  createSpeech({ key: KEY, endpoint: srv.url, userAgent: 'gladys-fish-audio/0.1.0' });
+  createSpeech({ key: KEY, endpoint: srv.url, userAgent: `gladys-fish-audio/${pkg.version}` });
 
 const request = (signal = AbortSignal.timeout(10_000)) => ({
   text: 'Bonjour',
@@ -82,7 +85,7 @@ test('one POST with the Bearer key, the model header, JSON and the user agent; t
   assert.equal(req.headers.authorization, `Bearer ${KEY}`);
   assert.equal(req.headers['content-type'], 'application/json');
   assert.equal(req.headers.model, 's3-pro');
-  assert.equal(req.headers['user-agent'], 'gladys-fish-audio/0.1.0');
+  assert.equal(req.headers['user-agent'], `gladys-fish-audio/${pkg.version}`);
 });
 
 test('the body: no reference_id without a voice, prosody only for a speed other than 1', () => {
