@@ -99,6 +99,7 @@
 - **No categories beyond `assistants`** (the spec of the `tts` type).
 - **Concurrency 2** (the pay-as-you-go plan allows 5, shared with speech to
   text): leaves room for the user's other uses of the key.
+- 2026-12-08 — Logo: permitted; https://fish.audio header logo (the waveform fish icon, inline SVG of the nav bar, nav-logo asset, copied as is to assets/logo.svg); https://fish.audio/terms/ has only a general Content clause, no logo clause; holder read in the footer: Hanabi AI Inc.
 
 ## Next patch
 

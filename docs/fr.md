@@ -104,3 +104,5 @@ Le statut de l’écran Configuration dit pourquoi :
 Le texte à dire est envoyé à Fish Audio. L’intégration ne l’écrit jamais dans les journaux ni dans `/data`
 (seulement sa longueur en octets) ; les clips restent en mémoire seulement. Une redirection depuis l’adresse de
 Fish Audio n’est jamais suivie : la clé ne part nulle part ailleurs.
+
+Fish Audio et son logo sont des marques de Hanabi AI Inc. Cette intégration est non officielle, sans lien avec Hanabi AI Inc. ni approuvée par Hanabi AI Inc.

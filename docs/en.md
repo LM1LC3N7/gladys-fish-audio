@@ -99,3 +99,5 @@ The status of the Configuration screen says why:
 The text to speak is sent to Fish Audio. The integration never writes it to the logs or to `/data` (only its
 length in bytes); the clips stay in memory only. A redirect from the Fish Audio address is never followed, so the
 key goes nowhere else.
+
+Fish Audio and its logo are trademarks of Hanabi AI Inc. This integration is unofficial and is not affiliated with, endorsed or sponsored by Hanabi AI Inc.
